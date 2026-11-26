@@ -1,0 +1,14 @@
+/venv
+/dataset_v0
+/dataset
+/inference_output
+/inference_output_two_models
+.env
+data/road_hazard.db
+data/uploads/*
+data/annotated/*
+!data/uploads/.gitkeep
+!data/annotated/.gitkeep
+__pycache__/
+*.pyc
+.DS_Store

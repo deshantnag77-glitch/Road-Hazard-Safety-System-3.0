@@ -1,0 +1,32 @@
+{
+  "name": "ROAD HAZARD SAFETY SYSTEM 3.0",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bullseye",
+  "customizations": {
+    "codespaces": {
+      "openFiles": [
+        "README.md",
+        "main.py"
+      ]
+    },
+    "vscode": {
+      "settings": {},
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance"
+      ]
+    }
+  },
+  "updateContentCommand": "[ -f packages.txt ] && sudo apt update && sudo xargs apt install -y <packages.txt; pip3 install --user -r requirements.txt",
+  "postAttachCommand": {
+    "server": "uvicorn main:app --host 0.0.0.0 --port 8000"
+  },
+  "portsAttributes": {
+    "8000": {
+      "label": "ROAD HAZARD SAFETY SYSTEM 3.0",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "forwardPorts": [
+    8000
+  ]
+}

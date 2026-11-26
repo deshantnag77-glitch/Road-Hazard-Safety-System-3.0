@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="ROAD HAZARD SAFETY SYSTEM — Community AI road hazard reporting, 500m traveler safety alerts, and PWD/Municipal repair tracking.">
+    <title>ROAD HAZARD SAFETY SYSTEM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <!-- Live 500m Hazard Warning Banner (Floating Top Alert) -->
+    <div id="live-alert-stack" class="alert-stack" aria-live="assertive"></div>
+
+    <!-- Top Navigation -->
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand" onclick="navigateTo('overview')" role="button" tabindex="0">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                        <line x1="12" y1="9" x2="12" y2="13"/>
+                        <line x1="12" y1="17" x2="12.01" y2="17"/>
+                    </svg>
+                </div>
+                <div>
+                    <span class="brand-title">ROAD HAZARD SAFETY SYSTEM</span>
+                    <span class="brand-sub">Citizen Hazard Reporting, 500m Alerts &amp; Repair Tracking</span>
+                </div>
+            </div>
+
+            <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation" onclick="toggleMobileNav()">
+                <span></span><span></span><span></span>
+            </button>
+
+            <nav class="nav-links" id="nav-links">
+                <button class="nav-btn active" data-page="overview" onclick="navigateTo('overview')">Overview</button>
+                <button class="nav-btn" data-page="report" onclick="navigateTo('report')">Report Hazard</button>
+                <button class="nav-btn" data-page="map" onclick="navigateTo('map')">Hazard Map</button>
+                <button class="nav-btn" data-page="alerts" onclick="navigateTo('alerts')">Nearby Alerts</button>
+                <button class="nav-btn" data-page="authority" onclick="navigateTo('authority')">Authority Dashboard</button>
+                <button class="nav-btn" data-page="my-reports" onclick="navigateTo('my-reports')">My Reports</button>
+                <button class="nav-btn" data-page="about" onclick="navigateTo('about')">About</button>
+            </nav>
+
+            <div class="user-controls">
+                <div id="user-pill" class="user-pill hidden">
+                    <span id="user-pill-role" class="role-badge">Citizen</span>
+                    <span id="user-pill-name" class="user-name">User</span>
+                    <button class="btn-link" onclick="logoutUser()">Sign out</button>
+                </div>
+                <button id="open-auth-btn" class="btn btn-outline btn-sm" onclick="openAuthModal()">Sign In</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-container">
+        <!-- 1. OVERVIEW -->
+        <section id="page-overview" class="page active">
+            <div class="hero-card">
+                <div class="hero-copy">
+                    <div class="pill-tag" id="system-mode-pill">Loading system status...</div>
+                    <h1>ROAD HAZARD SAFETY SYSTEM</h1>
+                    <p>
+                        Report road hazards, warn travelers 500 meters ahead, and track repairs to resolution. Snap a photo of a pothole or broken road,
+                        auto-detect hazards with YOLOv8, capture precise GPS coordinates automatically, and route repair tickets
+                        to road maintenance authorities.
+                    </p>
+                    <div class="hero-actions">
+                        <button class="btn btn-primary" onclick="navigateTo('report')">+ Report a Road Hazard</button>
+                        <button class="btn btn-secondary" onclick="navigateTo('map')">Explore Hazard Map</button>
+                        <button class="btn btn-outline" onclick="navigateTo('alerts')">Check Route &amp; 500m Alerts</button>
+                    </div>
+                </div>
+                <div class="hero-workflow">
+                    <h3>End-to-End Repair Workflow</h3>
+                    <ol class="workflow-steps">
+                        <li><strong>1. Citizen Photo + GPS</strong><span>AI verifies road hazard (vehicles excluded)</span></li>
+                        <li><strong>2. Central Database</strong><span>Unique Report ID issued immediately</span></li>
+                        <li><strong>3. Authority Routing</strong><span>Matched to nearest PWD / Municipal office</span></li>
+                        <li><strong>4. Traveler Alerts</strong><span>500m ahead warning on route &amp; live GPS</span></li>
+                        <li><strong>5. Verified Repair</strong><span>Tracked until marked Resolved</span></li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="kpi-grid" id="overview-kpis">
+                <div class="kpi-card">
+                    <span class="kpi-label">Total Reports</span>
+                    <strong class="kpi-value" id="kpi-total">0</strong>
+                    <span class="kpi-note">Recorded in database</span>
+                </div>
+                <div class="kpi-card kpi-amber">
+                    <span class="kpi-label">Pending Review</span>
+                    <strong class="kpi-value" id="kpi-pending">0</strong>
+                    <span class="kpi-note">Awaiting authority triage</span>
+                </div>
+                <div class="kpi-card kpi-red">
+                    <span class="kpi-label">High &amp; Critical Active</span>
+                    <strong class="kpi-value" id="kpi-high">0</strong>
+                    <span class="kpi-note">Unresolved urgent hazards</span>
+                </div>
+                <div class="kpi-card kpi-blue">
+                    <span class="kpi-label">In Progress Repairs</span>
+                    <strong class="kpi-value" id="kpi-progress">0</strong>
+                    <span class="kpi-note">Crews actively dispatched</span>
+                </div>
+                <div class="kpi-card kpi-green">
+                    <span class="kpi-label">Resolved</span>
+                    <strong class="kpi-value" id="kpi-resolved">0</strong>
+                    <span class="kpi-note">Repaired &amp; verified</span>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Recent Road Hazard Reports</h2>
+                        <button class="btn-link" onclick="navigateTo('map')">View all on map →</button>
+                    </div>
+                    <div id="overview-recent-list" class="recent-list"></div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <h2>Hazard Breakdown &amp; Quick Route Check</h2>
+                    </div>
+                    <div id="overview-breakdown" class="breakdown-bars"></div>
+                    <div class="quick-route-box">
+                        <h4>Try the Kanker → Raipur Safety Corridor</h4>
+                        <p class="muted">Inspect active potholes &amp; road damage along NH-30 and test 500m approach warnings.</p>
+                        <button class="btn btn-primary btn-sm" onclick="launchQuickRouteDemo()">Open Kanker → Raipur Route</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. REPORT HAZARD -->
+        <section id="page-report" class="page">
+            <div class="page-head">
+                <div>
+                    <h1>Report a Road Hazard — ROAD HAZARD SAFETY SYSTEM</h1>
+                    <p class="muted">Upload or capture a road photo. High-accuracy GPS is requested automatically to attach coordinates without manual pin placement.</p>
+                </div>
+            </div>
+
+            <div class="grid-report">
+                <div class="card">
+                    <form id="report-form" onsubmit="submitHazardReport(event)">
+                        <div class="form-group">
+                            <label for="hazard-photo">1. Road Photograph (Upload or Camera Capture) *</label>
+                            <div class="upload-dropzone" id="upload-dropzone">
+                                <input type="file" id="hazard-photo" name="image" accept="image/*,.jpg,.jpeg,.png,.webp,.bmp,.jfif" onchange="handlePhotoSelected(event)">
+                                <div class="upload-prompt">
+                                    <strong>Click to upload or take a photo</strong>
+                                    <span>JPG, PNG, WEBP up to 20 MB • AI automatically scans for potholes &amp; cracks</span>
+                                </div>
+                            </div>
+                            <div id="ai-preview-panel" class="ai-preview-panel hidden">
+                                <div class="ai-preview-images">
+                                    <div>
+                                        <span class="mini-label">Original Photo</span>
+                                        <img id="preview-original" alt="Original hazard upload">
+                                    </div>
+                                    <div>
+                                        <span class="mini-label">AI Hazard Detection (Vehicles Excluded)</span>
+                                        <img id="preview-annotated" alt="AI annotated road hazards">
+                                    </div>
+                                </div>
+                                <div id="ai-detection-summary" class="ai-summary-box"></div>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="report-category">2. Hazard Category *</label>
+                                <select id="report-category" name="hazard_type" required>
+                                    <option value="Pothole">Pothole</option>
+                                    <option value="Broken Road">Broken Road</option>
+                                    <option value="Waterlogging">Waterlogging</option>
+                                    <option value="Road Damage">Road Damage</option>
+                                    <option value="Dangerous Obstruction">Dangerous Obstruction</option>
+                                    <option value="Other Road Hazard">Other Road Hazard</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="report-severity">3. Severity *</label>
+                                <select id="report-severity" name="severity" required>
+                                    <option value="Low">Low</option>
+                                    <option value="Medium" selected>Medium</option>
+                                    <option value="High">High</option>
+                                    <option value="Critical">Critical</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label>4. Automatic GPS Location (Manual Pin Optional) *</label>
+                            <div class="gps-notice-box">
+                                <strong>Why location access is required:</strong> When you upload a photo, we request a one-time GPS reading to attach exact road coordinates, reverse-geocode the street/landmark, and alert travelers 500m ahead. We never track you continuously or silently.
+                            </div>
+                            <div class="gps-row">
+                                <button type="button" id="detect-gps-btn" class="btn btn-secondary btn-sm" onclick="detectReportGPS({ autoTriggered: false })">Use / Retry My GPS</button>
+                                <span id="gps-accuracy-badge" class="badge hidden"></span>
+                                <span id="gps-status-text" class="muted">Upload a photo to auto-detect GPS, or press Retry GPS</span>
+                            </div>
+                            <div id="gps-warning-box" class="inline-warning hidden"></div>
+                            <input type="hidden" id="report-gps-accuracy" name="gps_accuracy_m" value="">
+                            <input type="hidden" id="report-gps-timestamp" name="gps_timestamp" value="">
+                            <div class="form-row">
+                                <div>
+                                    <label for="report-lat" class="mini-label">Latitude</label>
+                                    <input type="number" step="any" id="report-lat" name="latitude" required placeholder="e.g., 21.213100">
+                                </div>
+                                <div>
+                                    <label for="report-lng" class="mini-label">Longitude</label>
+                                    <input type="number" step="any" id="report-lng" name="longitude" required placeholder="e.g., 81.318600">
+                                </div>
+                            </div>
+                            <div id="gps-timestamp-display" class="muted small-note"></div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="report-address">Landmark / Road Address (Auto-filled via Reverse Geocoding)</label>
+                            <input type="text" id="report-address" name="address" placeholder="e.g., Smriti Nagar Road, Bhilai, Chhattisgarh">
+                        </div>
+
+                        <div class="form-group">
+                            <div class="label-with-action">
+                                <label for="report-description">5. Short Description</label>
+                                <button type="button" id="regen-ai-desc-btn" class="btn-link" onclick="regenerateAIDescription()">Generate AI Description</button>
+                            </div>
+                            <textarea id="report-description" name="description" rows="3" placeholder="Describe size, lane affected, or danger to two-wheelers (or auto-filled from AI scan)..."></textarea>
+                            <div id="ai-description-status" class="small-note muted"></div>
+                        </div>
+
+                        <div id="guest-reporter-fields" class="form-row">
+                            <div class="form-group">
+                                <label for="reporter-name">Your Name (Optional)</label>
+                                <input type="text" id="reporter-name" name="reporter_name" placeholder="Citizen Reporter">
+                            </div>
+                            <div class="form-group">
+                                <label for="reporter-email">Email for Status Tracking (Optional)</label>
+                                <input type="email" id="reporter-email" name="reporter_email" placeholder="citizen@example.com">
+                            </div>
+                        </div>
+
+                        <div id="report-form-error" class="inline-error hidden"></div>
+                        <button type="submit" id="submit-report-btn" class="btn btn-primary btn-full">Submit Road Hazard Report</button>
+                    </form>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Detected Position &amp; Optional Map Fallback</h3>
+                        <span class="badge badge-info">Optional manual pin</span>
+                    </div>
+                    <div class="map-search-wrap">
+                        <div class="map-search-bar">
+                            <input type="text" id="picker-search-input" placeholder="Search locality or landmark (e.g., Smriti Nagar, Bhilai)..." oninput="onMapSearchInput('picker')" onkeydown="if(event.key==='Enter'){event.preventDefault();runMapSearch('picker');}">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="runMapSearch('picker')">Find</button>
+                            <button type="button" id="picker-search-clear" class="btn btn-outline btn-sm hidden" onclick="clearMapSearch('picker')" title="Clear search">&times;</button>
+                        </div>
+                        <div id="picker-search-results" class="search-dropdown hidden"></div>
+                    </div>
+                    <div id="report-picker-map" class="map-box map-picker"></div>
+                    <p class="muted map-hint">Your GPS position appears automatically once allowed. Manual clicking or dragging on the map is optional if GPS is unavailable or inaccurate.</p>
+
+                    <div id="report-success-card" class="success-receipt hidden">
+                        <div class="success-badge">Report Submitted Successfully</div>
+                        <h3>Report ID: <span id="receipt-report-id"></span></h3>
+                        <p id="receipt-details" class="muted"></p>
+                        <div id="receipt-notification-note" class="info-callout"></div>
+                        <div class="receipt-actions">
+                            <button class="btn btn-secondary btn-sm" onclick="trackReceiptReport()">Track Status</button>
+                            <button class="btn btn-outline btn-sm" onclick="navigateTo('map')">View on Public Map</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. PUBLIC HAZARD MAP -->
+        <section id="page-map" class="page">
+            <div class="page-head">
+                <div>
+                    <h1>Public Road Hazard Map — ROAD HAZARD SAFETY SYSTEM</h1>
+                    <p class="muted">Live community map of reported potholes, broken roads, local streets, and repair status.</p>
+                </div>
+                <div class="legend-strip">
+                    <span class="legend-item"><i class="dot dot-critical"></i> Critical</span>
+                    <span class="legend-item"><i class="dot dot-high"></i> High</span>
+                    <span class="legend-item"><i class="dot dot-medium"></i> Medium</span>
+                    <span class="legend-item"><i class="dot dot-low"></i> Low</span>
+                    <span class="legend-item"><i class="dot dot-resolved"></i> Resolved</span>
+                </div>
+            </div>
+
+            <div class="card map-search-card">
+                <div class="map-search-wrap">
+                    <div class="map-search-bar">
+                        <input type="text" id="public-search-input" placeholder="Search locality, street, school, coaching, hotel, shop (e.g., Smriti Nagar, Bhilai)..." oninput="onMapSearchInput('public')" onkeydown="if(event.key==='Enter'){event.preventDefault();runMapSearch('public');}">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="runMapSearch('public')">Search</button>
+                        <button type="button" id="public-search-clear" class="btn btn-outline btn-sm hidden" onclick="clearMapSearch('public')" title="Clear search">Clear</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="discoverLocalPlacesOnPublicMap()">Show Nearby Places</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="locateUserOnMap('public')">My Location</button>
+                    </div>
+                    <div id="public-search-results" class="search-dropdown hidden"></div>
+                </div>
+                <div id="public-search-status" class="small-note muted hidden"></div>
+            </div>
+
+            <div class="filter-bar card">
+                <select id="map-filter-severity" onchange="refreshPublicMap()">
+                    <option value="">All Severities</option>
+                    <option value="Critical">Critical</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                </select>
+                <select id="map-filter-category" onchange="refreshPublicMap()">
+                    <option value="">All Categories</option>
+                    <option value="Pothole">Pothole</option>
+                    <option value="Broken Road">Broken Road</option>
+                    <option value="Waterlogging">Waterlogging</option>
+                    <option value="Road Damage">Road Damage</option>
+                    <option value="Dangerous Obstruction">Dangerous Obstruction</option>
+                    <option value="Other Road Hazard">Other Road Hazard</option>
+                </select>
+                <select id="map-filter-status" onchange="refreshPublicMap()">
+                    <option value="">All Statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Verified">Verified</option>
+                    <option value="Assigned">Assigned</option>
+                    <option value="In Progress">In Progress</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Rejected">Rejected</option>
+                </select>
+                <button type="button" class="btn btn-outline btn-sm" onclick="filterNearMeOnMap()">Show Near Me (15 km)</button>
+                <button type="button" class="btn btn-link btn-sm" onclick="resetMapFilters()">Reset</button>
+                <span id="map-count-label" class="muted right-push">0 hazards shown</span>
+            </div>
+
+            <div class="map-layout">
+                <div class="card map-wrapper">
+                    <div id="public-hazard-map" class="map-box map-large"></div>
+                </div>
+                <div class="card map-sidebar-list">
+                    <h3>Visible Hazards</h3>
+                    <div id="map-list-items" class="hazard-list-scroll"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. NEARBY ALERTS & ROUTE SAFETY -->
+        <section id="page-alerts" class="page">
+            <div class="page-head">
+                <div>
+                    <h1>Nearby Road Hazard Alerts &amp; Route Safety — ROAD HAZARD SAFETY SYSTEM</h1>
+                    <p class="muted">Plan a safe travel route and enable real-time 500-meter forward hazard warnings.</p>
+                </div>
+            </div>
+
+            <div class="grid-route">
+                <div class="card">
+                    <h3>1. Route &amp; Travel Safety Planner</h3>
+                    <form id="route-form" onsubmit="planRoute(event)">
+                        <div class="form-group">
+                            <label for="route-start">Starting Location</label>
+                            <input type="text" id="route-start" value="Kanker" required placeholder="e.g., Kanker or 20.27, 81.49">
+                        </div>
+                        <div class="form-group">
+                            <label for="route-end">Destination</label>
+                            <input type="text" id="route-end" value="Raipur" required placeholder="e.g., Raipur or 21.25, 81.63">
+                        </div>
+                        <div class="route-btn-row">
+                            <button type="submit" class="btn btn-primary btn-sm">Scan Route for Hazards</button>
+                            <button type="button" class="btn btn-outline btn-sm" onclick="fillKankerRaipur()">Kanker → Raipur</button>
+                        </div>
+                    </form>
+
+                    <div id="route-summary-box" class="route-summary hidden"></div>
+
+                    <hr class="divider">
+
+                    <h3>2. Live 500m Approach Alert Monitor</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="alert-radius-select">Warning Distance</label>
+                            <select id="alert-radius-select">
+                                <option value="250">250 meters</option>
+                                <option value="500" selected>500 meters (Default)</option>
+                                <option value="1000">1000 meters (1 km)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="audio-alert-toggle" checked>
+                                Audio &amp; Voice Alert
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="browser-notif-toggle">
+                                Browser Notification
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="alert-controls">
+                        <button type="button" id="start-gps-btn" class="btn btn-primary btn-sm" onclick="toggleLiveGPSMonitor()">Start Live GPS Alerts</button>
+                        <button type="button" id="sim-drive-btn" class="btn btn-secondary btn-sm" onclick="toggleRouteSimulation()">Simulate Drive on Route</button>
+                    </div>
+                    <p id="gps-monitor-status" class="muted small-note">
+                        Note: Browser geolocation &amp; alerts work while this application tab is active. Consumer Google Maps app cannot receive custom third-party alerts.
+                    </p>
+
+                    <div id="active-warnings-list" class="warnings-panel"></div>
+                </div>
+
+                <div class="card map-wrapper">
+                    <div id="route-alert-map" class="map-box map-large"></div>
+                    <div id="route-hazards-strip" class="route-hazards-strip"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. AUTHORITY / PWD / MUNICIPAL DASHBOARD -->
+        <section id="page-authority" class="page">
+            <div class="page-head">
+                <div>
+                    <h1>Authority Dashboard — ROAD HAZARD SAFETY SYSTEM</h1>
+                    <p class="muted">Verify citizen reports, assign maintenance departments, and track repairs: Pending → Verified → Assigned → In Progress → Resolved.</p>
+                </div>
+            </div>
+
+            <!-- Authority Login Gate -->
+            <div id="authority-login-gate" class="card auth-gate-card">
+                <h2>Authority Operator Sign-In Required</h2>
+                <p class="muted">
+                    Public citizens cannot modify official repair statuses. Sign in with an Authority or Admin account to triage reports, assign departments, and update repair workflows.
+                </p>
+                <div class="demo-creds-box">
+                    <strong>Demo Credentials for Evaluation:</strong>
+                    <div>Authority Officer: <code>authority@pwd-demo.gov.in</code> / <code>Authority@123</code></div>
+                    <div>System Admin: <code>admin@roadsafety.demo</code> / <code>Admin@123</code></div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="demoLoginAuthority()">One-Click Demo Authority Sign-In</button>
+                </div>
+            </div>
+
+            <!-- Protected Authority Workspace -->
+            <div id="authority-workspace" class="hidden">
+                <div class="kpi-grid">
+                    <div class="kpi-card"><span class="kpi-label">Total</span><strong class="kpi-value" id="auth-kpi-total">0</strong></div>
+                    <div class="kpi-card kpi-amber"><span class="kpi-label">Pending</span><strong class="kpi-value" id="auth-kpi-pending">0</strong></div>
+                    <div class="kpi-card kpi-red"><span class="kpi-label">High-Priority</span><strong class="kpi-value" id="auth-kpi-high">0</strong></div>
+                    <div class="kpi-card kpi-blue"><span class="kpi-label">In Progress</span><strong class="kpi-value" id="auth-kpi-progress">0</strong></div>
+                    <div class="kpi-card kpi-green"><span class="kpi-label">Resolved</span><strong class="kpi-value" id="auth-kpi-resolved">0</strong></div>
+                </div>
+
+                <div class="filter-bar card">
+                    <input type="text" id="auth-filter-area" placeholder="Filter by area, road, or Report ID..." oninput="loadAuthorityDashboard()">
+                    <select id="auth-filter-severity" onchange="loadAuthorityDashboard()">
+                        <option value="">All Severities</option>
+                        <option value="Critical">Critical</option>
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+                    <select id="auth-filter-status" onchange="loadAuthorityDashboard()">
+                        <option value="">All Statuses</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Verified">Verified</option>
+                        <option value="Assigned">Assigned</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                        <option value="Rejected">Rejected</option>
+                    </select>
+                </div>
+
+                <div class="grid-authority">
+                    <div class="card table-card">
+                        <h3>Reported Hazards Queue</h3>
+                        <div class="table-responsive">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Photo</th>
+                                        <th>Report ID</th>
+                                        <th>Hazard</th>
+                                        <th>Severity</th>
+                                        <th>Location</th>
+                                        <th>Department</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="authority-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h3>Authority Hazard Map</h3>
+                        <div id="authority-map" class="map-box map-medium"></div>
+                        <h3 class="mt-16">Authority Notification Log</h3>
+                        <p class="muted small-note" id="smtp-status-note"></p>
+                        <div id="authority-notif-log" class="notif-log-list"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. MY REPORTS -->
+        <section id="page-my-reports" class="page">
+            <div class="page-head">
+                <div>
+                    <h1>Track Reports &amp; My Submissions — ROAD HAZARD SAFETY SYSTEM</h1>
+                    <p class="muted">Look up any Report ID or sign in to view all road hazards you submitted.</p>
+                </div>
+            </div>
+
+            <div class="card lookup-card">
+                <form onsubmit="lookupReportById(event)" class="lookup-form">
+                    <input type="text" id="lookup-report-id" placeholder="Enter Report ID (e.g., RH-2026-1001)" required>
+                    <button type="submit" class="btn btn-primary">Track Report</button>
+                </form>
+                <div id="lookup-result" class="mt-16"></div>
+            </div>
+
+            <div class="card mt-16">
+                <div class="card-header">
+                    <h3>My Submitted Reports</h3>
+                    <button id="my-reports-signin-btn" class="btn btn-outline btn-sm" onclick="openAuthModal()">Sign In as Citizen</button>
+                </div>
+                <div id="my-reports-list" class="recent-list"></div>
+            </div>
+        </section>
+
+        <!-- 7. SYSTEM ARCHITECTURE -->
+        <section id="page-about" class="page">
+            <div class="page-head">
+                <div>
+                    <h1>System Architecture — ROAD HAZARD SAFETY SYSTEM</h1>
+                    <p class="muted">Overview of the implemented frontend, AI detection pipeline, geospatial services, backend APIs, database storage, and PWD authority workflow.</p>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <h3>Frontend, Reporting &amp; AI Hazard Detection</h3>
+                    <ul class="clean-list">
+                        <li><strong>Citizen Web Interface:</strong> Responsive HTML5, CSS3, and vanilla JavaScript single-page interface designed for mobile phones, tablets, and desktops.</li>
+                        <li><strong>Authentication &amp; User Management:</strong> Citizen registration and role-based login (<code>citizen</code>, <code>authority</code>, <code>admin</code>) using PBKDF2-HMAC-SHA256 password hashing and JWT cookie/bearer sessions.</li>
+                        <li><strong>Road Hazard Reporting:</strong> Photo upload or camera capture with Pillow image validation, category/severity selection, and unique Report ID issuance (<code>RH-YYYY-XXXXXX</code>).</li>
+                        <li><strong>AI Road Hazard Detection:</strong> Dual YOLOv8 road-surface models (<code>RoadModel_yolov8m</code> and <code>YOLOv8_Small_2nd_Model</code>) with OpenCV/Pillow EXIF-oriented inference focused on potholes, cracks, and surface damage (non-hazard vehicle/pedestrian classes excluded), plus bounding-box overlays and factual short description generation.</li>
+                    </ul>
+                </div>
+
+                <div class="card">
+                    <h3>GPS, Mapping, Alerts, Backend &amp; Authority Workflow</h3>
+                    <ul class="clean-list">
+                        <li><strong>GPS &amp; Location Services:</strong> Browser Geolocation API (latitude, longitude, accuracy in meters, timestamp) with optional manual map pin fallback, plus OpenStreetMap Nominatim and Photon forward/reverse geocoding and nearby place discovery.</li>
+                        <li><strong>Interactive Hazard Map:</strong> Leaflet map with OpenStreetMap and CartoDB Voyager layers, locality/landmark search, severity/category/status filters, and report inspection popups.</li>
+                        <li><strong>Nearby Hazard Alerts:</strong> Haversine distance and forward-cone bearing evaluation for 500-meter ahead warnings, optional browser audio/speech alerts, and OSRM/corridor route hazard scanning.</li>
+                        <li><strong>Backend APIs, Database &amp; Image Storage:</strong> FastAPI + Uvicorn REST backend backed by local SQLite (<code>data/road_hazard.db</code>) and disk image storage (<code>data/uploads</code>, <code>data/annotated</code>), with optional Supabase PostgreSQL/Storage via <code>.env</code>.</li>
+                        <li><strong>PWD Authority Dashboard &amp; Status Tracking:</strong> Role-protected queue with automatic nearest-authority routing, <code>Pending → Verified → Assigned → In Progress → Resolved / Rejected</code> status transitions, repair timelines, and notification audit logs.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card mt-16">
+                <h3>Runtime Database, Storage &amp; Notification Configuration</h3>
+                <div id="about-integration-status" class="integration-grid"></div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-footer-inner">
+            <strong>ROAD HAZARD SAFETY SYSTEM</strong>
+            <span class="muted">Community AI Road Hazard Detection, GPS Reporting, 500m Traveler Warnings &amp; Authority Repair Tracking</span>
+        </div>
+    </footer>
+
+    <!-- Report Detail & Authority Management Modal -->
+    <div id="detail-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-backdrop" onclick="closeDetailModal()"></div>
+        <div class="modal-panel">
+            <button class="modal-close" onclick="closeDetailModal()" aria-label="Close">&times;</button>
+            <div id="detail-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Sign In / Register Modal -->
+    <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true">
+        <div class="modal-backdrop" onclick="closeAuthModal()"></div>
+        <div class="modal-panel modal-narrow">
+            <button class="modal-close" onclick="closeAuthModal()" aria-label="Close">&times;</button>
+            <div class="auth-modal-brand">ROAD HAZARD SAFETY SYSTEM</div>
+            <div class="auth-tabs">
+                <button id="tab-signin" class="auth-tab active" onclick="switchAuthTab('signin')">Sign In</button>
+                <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Citizen Register</button>
+            </div>
+
+            <form id="signin-form" onsubmit="submitLogin(event)">
+                <div class="form-group">
+                    <label for="login-email">Email</label>
+                    <input type="email" id="login-email" required placeholder="email@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" required placeholder="Password">
+                </div>
+                <div id="auth-error" class="inline-error hidden"></div>
+                <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+                <div class="demo-quick-buttons">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="fillDemoLogin('citizen@demo.local', 'Citizen@123')">Demo Citizen</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="fillDemoLogin('authority@pwd-demo.gov.in', 'Authority@123')">Demo PWD Authority</button>
+                </div>
+            </form>
+
+            <form id="register-form" class="hidden" onsubmit="submitRegister(event)">
+                <div class="form-group">
+                    <label for="reg-name">Full Name</label>
+                    <input type="text" id="reg-name" required placeholder="Aarav Verma">
+                </div>
+                <div class="form-group">
+                    <label for="reg-email">Email</label>
+                    <input type="email" id="reg-email" required placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Password (min 6 chars)</label>
+                    <input type="password" id="reg-password" required minlength="6">
+                </div>
+                <div id="reg-error" class="inline-error hidden"></div>
+                <button type="submit" class="btn btn-primary btn-full">Create Citizen Account</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+fastapi>=0.115.0
+uvicorn>=0.32.0
+python-multipart>=0.0.12
+python-dotenv>=1.0.1
+pyjwt>=2.9.0
+requests>=2.32.0
+ultralytics==8.3.120
+opencv-python==4.11.0.86
+supervision==0.25.1
+torch
+torchvision
+numpy
+Pillow==10.4.0
+PyYAML==6.0.2
